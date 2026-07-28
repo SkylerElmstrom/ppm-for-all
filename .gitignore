@@ -1,0 +1,9 @@
+*.Rproj
+/renv/
+*.html
+!index.html
+
+.Rproj.user
+.Rhistory
+.RData
+.Ruserdata

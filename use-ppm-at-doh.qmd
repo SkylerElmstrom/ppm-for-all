@@ -1,0 +1,365 @@
+---
+title: "Use PPM at DOH"
+subtitle: "Faster, Safer, and More Reproducible R and Python Package Installation"
+author: "Skyler Elmstrom"
+date: "2026-07-24"
+format:
+  html:
+    theme: cosmo
+    toc: true
+    toc-depth: 3
+    toc-location: left
+    smooth-scroll: true
+    code-copy: true
+    code-overflow: wrap
+    anchor-sections: true
+    link-external-newwindow: true
+    code-fold: true
+    code-tools: true
+    code-summary: "Show code"
+    embed-resources: true
+output-file: index.html
+execute:
+  echo: true
+  eval: false
+---
+
+## Overview
+
+Posit Package Manager (PPM) is not limited to DOH Posit users. It provides standard package repository URLs that can be used from local R installations, RStudio Desktop, Positron, VS Code, Databricks, servers, automated jobs, and other development environments.
+
+-   PPM Prod: [https://packagemanager.doh.wa.lcl/](https://packagemanager.doh.wa.lcl/)
+-   PPM QA: [https://qa-packagemanager.doh.wa.lcl/](https://qa-packagemanager.doh.wa.lcl/)
+
+::::::: grid
+::::: {.g-col-12 .g-col-md-6}
+::: {.callout-note}
+## The basic idea
+Instead of installing directly from an arbitrary public mirror (like CRAN), we'll configure R to use a DOH-managed repository URL.
+
+Posit Package Manager sits between upstream package sources and your working environments.
+
+It can provide:
+
+-   Curated repositories
+-   Dated snapshots
+-   Pre-compiled binaries
+:::
+
+::: callout-tip
+## Key takeaway
+
+You **DO NOT** need to be onboarded to the full Posit Platform to use a Package Manager repository. You **DO** need the correct PPM repository URL and be connected to the DOH network to use it.
+:::
+:::::
+
+::: {.g-col-12 .g-col-md-6}
+```{mermaid}
+%%| eval: true
+%%| echo: false
+flowchart TB
+  A["<h3>Upstream Sources</h3>CRAN, Bioconductor, PyPI, Internal packages"]
+  B["<h3>Posit Package Manager</h3>Curated repositories, snapshots, Binaries, package policies"]
+  C["<h3>Development Environments</h3>RStudio Desktop, Positron, VS Code, Databricks, servers, local scripts"]
+
+  A --> B --> C
+```
+:::
+:::::::
+
+<br>
+
+## Why this matters
+
+Package installation is infrastructure, even when it feels like a local R problem.
+
+| Common problem | More durable pattern |
+|------------------------------------|------------------------------------|
+| Installs depend on whichever mirror works today | Use an approved, managed repository URL |
+| Different machines install/have different package versions | Use dated snapshots and renv/venv lockfiles |
+| Source package builds are slow, R source requires Rtools | Prefer compatible binary packages |
+| Vulnerability review happens after adoption | Apply PPM repository policy during installation |
+| “It worked last month” is difficult to diagnose | Record code, packages, runtime, and system dependencies |
+
+<br>
+
+## Faster R Package installation with PPM Binaries
+
+A `source` package may need to be compiled (with Rtools) and linked against system libraries before it can be installed.
+
+A compatible `binary` package has already completed most of that work which speeds up download and installation.
+
+-   PPM can store binaries for our common environments, like Windows and Ubuntu/Debian linux systems.
+-   We can also add binaries to PPM for internal packages we store in GitHub
+
+::: callout-note
+PPM Binary availability still depends on the requestor's operating system or Linux distribution, CPU architecture, and R version. Some packages will continue to require compilation or external system libraries.
+:::
+
+<br>
+
+## Safer package choices
+
+Package Manager can incorporate package and vulnerability policy into the installation path.
+
+::: callout-warning
+## Important boundary
+
+Known-vulnerability controls in PPM are not a complete security check, but it is better than nothing.
+:::
+
+```{mermaid}
+%%| eval: true
+%%| echo: false
+flowchart TB
+  A["Known vulnerability information"] --> B["Package Manager policy"]
+  B --> C{"Package request"}
+  C -->|Allowed| D["Install package"]
+  C -->|Restricted| E["Block or require review"]
+```
+
+<br>
+
+## Reproducibility layers
+
+A dated snapshot stabilizes the packages available from our PPM repository, but it does not capture the complete environment.
+
+::: callout-note
+## PPM Snapshot versus lockfile
+
+A PPM repository snapshot defines what package versions were available from that source on a given date. An `renv.lock` file records the exact package versions selected for a project. For durable work, use both.
+:::
+
+| Layer | Practical record |
+|------------------------------------|------------------------------------|
+| Code | Git version control + GitHub repository |
+| Exact packages | `renv.lock` (or `venv` or similar for Python) |
+| Package source | \***PPM repository and snapshot URL**\* |
+| Runtime | R version, operating system, and architecture |
+| System dependencies | GDAL, curl, SSL, Java, drivers, compilers, and external tools |
+| Data inputs | Source, extract date, schema, and transformation logic |
+| Execution | README instructions, docs, workflow diagrams, etc. |
+
+<br>
+
+## Choosing `latest` versus a dated snapshot
+
+Use a **latest** repository for exploration, prototyping, and intentionally receiving new package versions.
+
+Use a **dated snapshot** for work that must be repeated consistently, including:
+
+-   Production jobs
+-   Published or recurring analyses
+-   Training materials
+-   Incident-response and remediation workflows 🤠
+-   Projects transferred to another team
+
+A useful maintenance pattern is to develop against a known snapshot, periodically test a newer snapshot, and update the project lockfile only after validation.
+
+<br>
+
+## Configuring PPM at the right scope
+
+“Global” can mean either an administrator-managed default for an R installation or a personal default for one user. Use the narrowest scope that reliably matches the work.
+
+| Scope | File or setting | Best use |
+|------------------------|------------------------|------------------------|
+| Site-wide | `R_HOME/etc/Rprofile.site` | Managed servers, shared training environments, or an organizational default for one R installation |
+| **User-wide** | `~/.Rprofile` | A person’s default repository across ordinary R sessions |
+| Project-local | `<project>/.Rprofile` | A repository choice that travels with a specific project |
+| Startup environment | `~/.Renviron` or `<project>/.Renviron` | Environment variables needed before R profile code and `renv` activation |
+| CI or scheduled job | Secured environment variables or job configuration | Reproducible automation without depending on interactive startup files |
+
+::: callout-important
+## R startup behavior to remember
+
+R searches for a project-level startup file before the corresponding user-level file. When a project contains `.Rprofile`, R generally uses it instead of `~/.Rprofile`. The same precedence applies to `.Renviron`.
+
+This matters because `renv` normally creates a project `.Rprofile`. A repository configured only in `~/.Rprofile` may therefore not be applied inside that project.
+:::
+
+# Configuration Examples
+
+Replace the example placeholder with the URL copied from the repository’s **Setup** page. The correct URL may encode the repository, operating system, distribution, architecture, and snapshot.
+
+## Temporary: current R session
+
+Use this for a demonstration or one-time test. The setting disappears when the R session ends.
+
+``` r
+options(repos = c(
+  CRAN = "<your-ppm-repository-url>"
+))
+
+getOption("repos")
+install.packages("dplyr")
+```
+
+## User-wide: `~/.Rprofile`
+
+Use this when PPM should be your normal default for local R sessions.
+
+``` r
+options(repos = c(
+  CRAN = "<your-ppm-repository-url>"
+))
+```
+
+Locate the file from R:
+
+``` r
+path.expand("~/.Rprofile")
+```
+
+## Site-wide: `Rprofile.site`
+
+An administrator can configure the default for everyone using a particular R installation.
+
+``` r
+options(repos = c(
+  CRAN = "<your-ppm-repository-url>"
+))
+```
+
+Locate the active site profile from R:
+
+``` r
+file.path(R.home("etc"), "Rprofile.site")
+```
+
+This is appropriate for shared servers and managed training environments, but changes may need to be repeated for each installed R version.
+
+## Project-local without `renv`: `.Rprofile`
+
+Add the repository option to a `.Rprofile` in the project root.
+
+``` r
+options(repos = c(
+  CRAN = "<project-specific-ppm-snapshot-url>"
+))
+```
+
+Commit this file when the repository setting is intended to be part of the project’s reproducibility contract.
+
+<br>
+
+## Configuring a project that uses `renv`
+
+`renv` normally adds this auto-loader to the project `.Rprofile`:
+
+``` r
+source("renv/activate.R")
+```
+
+For a repository setting that must exist before `renv` activates or restores packages, use the `renv` repository override in the project `.Renviron`:
+
+``` text
+RENV_CONFIG_REPOS_OVERRIDE=<project-specific-ppm-snapshot-url>
+```
+
+The resulting project structure may look like this:
+
+``` text
+my-project/
+├── .Renviron
+├── .Rprofile
+├── renv.lock
+└── renv/
+    └── activate.R
+```
+
+The files serve different purposes:
+
+-   `.Renviron` sets the repository override before profile code runs.
+-   `.Rprofile` activates the project library.
+-   `renv.lock` records the package versions and sources selected by the project.
+-   `renv/activate.R` bootstraps `renv` and selects the project library.
+
+::: callout-caution
+## Do not commit credentials
+
+A shared `.Renviron` can contain non-sensitive configuration such as a repository URL. Do not commit API tokens, passwords, personal paths, or other secrets. Store credentials in an approved secret manager.
+:::
+
+## Alternative: configure the override in `.Rprofile`
+
+`renv` configuration options must be set before the activation script is sourced.
+
+``` r
+options(
+  renv.config.repos.override = "<project-specific-ppm-snapshot-url>"
+)
+
+source("renv/activate.R")
+```
+
+The `.Renviron` approach is usually easier to explain because environment files are loaded before R profile files.
+
+<br>
+
+# Confirm active configuration
+
+Use these checks during the demonstration:
+
+``` r
+# Repository used by ordinary R package installation
+getOption("repos")
+
+# Repository override supplied to renv
+Sys.getenv("RENV_CONFIG_REPOS_OVERRIDE")
+
+# Current R and platform details
+R.version.string
+Sys.info()[c("sysname", "release", "machine")]
+
+# Project environment status
+renv::status()
+```
+
+## Quick test
+
+``` r
+# Install or restore using the configured repository
+install.packages("jsonlite")
+
+# For an renv project
+renv::restore()
+renv::status()
+```
+
+<br>
+
+## Minimum practical pattern
+
+Setting up a reusable project:
+
+1.  Copy the correct PPM repository URL from its `Setup` page.
+    -   Decide whether the project should follow `latest` or a dated snapshot.
+2.  Initialize the project with `renv`.
+
+``` r
+# One-time project initialization
+renv::init()
+```
+
+4.  Set the PPM URL in project configuration.
+5.  Install packages and use `renv::snapshot()` to create a lockfile
+
+```{r}
+# After installing and testing required packages
+renv::snapshot()
+```
+
+5.  Test `renv::restore()` in a clean environment.
+6.  Document any additional required system dependencies.
+
+<br>
+
+# References
+
+-   [Configuring R environments for Posit Package Manager](https://docs.posit.co/rspm/user/configure-r.html)
+-   [Obtaining latest and frozen repository URLs](https://docs.posit.co/rspm/user/get-repo-url.html)
+-   [Posit Package Manager repositories and sources](https://docs.posit.co/rspm/admin/repositories/)
+-   [`renv` configuration options](https://rstudio.github.io/renv/reference/config.html)
+-   [`renv` project activation](https://rstudio.github.io/renv/reference/activate.html)
+-   [R session startup files](https://stat.ethz.ch/R-manual/R-devel/RHOME/library/base/html/Startup.html)
